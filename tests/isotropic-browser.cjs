@@ -116,13 +116,13 @@ async function pixelCircle(width,height) {
 }
 
 async function orbitFitsViewport() {
-  await page.evaluate(async()=>{await Plotly.restyle(document.getElementById('plot-eci'),{opacity:1},[2]);});
+  await page.evaluate(async()=>{await Plotly.restyle(document.getElementById('plot-eci'),{opacity:1,visible:true,'line.color':'#22c55e','line.width':2},[2]);});
   const bytes=await page.locator('#plot-eci').screenshot({path:path.join(output,'orbit-300x900.png')});
   const {PNG}=dependency('pngjs','PNG_MODULES'),png=PNG.sync.read(bytes);
   let left=png.width,right=-1,top=png.height,bottom=-1,count=0;
   for(let y=0;y<png.height;y++)for(let x=0;x<png.width;x++) {
     const at=(y*png.width+x)*4,r=png.data[at],g=png.data[at+1],b=png.data[at+2];
-    if(g>150 && b>100 && g>r+50){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);count++;}
+    if(g>100 && g>r+50 && g>b+30){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);count++;}
   }
   const scene=(await scenes()).eci.square;
   assert(count>30,'No visible orbit to assess');
@@ -165,11 +165,15 @@ async function run() {
   results.push({check:step});console.log(`[isotropic] ${step}`);
 
   step='non-square globe pixels';
+  // Finish the time field's blur update before replacing the photographic colors.
+  await page.locator('#time-index-number').evaluate(input=>input.blur());await ready();
   // Keep the elongated orbit in the data bounds while making its marks transparent.
   await page.addStyleTag({content:`.topbar,.sidebar,.main-content>:not(#charts),#panel-ecef,#panel-map,.chart-heading,.chart-description,.modebar{display:none!important}.workspace,.main-content,#charts,#panel-eci{display:block!important;overflow:visible!important}.main-content{position:fixed!important;inset:0!important;padding:0!important}#panel-eci{border:0!important}#plot-eci{position:fixed!important;left:0!important;top:0!important}`});
   await page.evaluate(async()=>{
     const graph=document.getElementById('plot-eci');
-    await Plotly.restyle(graph,{opacity:0},[1,2,3]);
+    await Plotly.restyle(graph,{opacity:0},graph.data.map((_,index)=>index).slice(1));
+    // Test the sphere silhouette independently of photographic colors or night shading.
+    await Plotly.restyle(graph,{vertexcolor:[Array.from({length:graph.data[0].x.length},()=> 'rgb(35,70,96)')]},[0]);
     await Plotly.relayout(graph,{'scene.camera':{eye:{x:0,y:0,z:2.5},center:{x:0,y:0,z:0},up:{x:0,y:1,z:0},projection:{type:'perspective'}},'scene.xaxis.visible':false,'scene.yaxis.visible':false,'scene.zaxis.visible':false});
   });
   const camera=(await scenes()).eci.camera;

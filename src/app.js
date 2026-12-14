@@ -1,5 +1,8 @@
-import { propagateOrbit, R_EARTH, MU_EARTH, OMEGA_EARTH } from './orbit.js';
-import { loadEarthMap, makeEarthTraces, earthRotationUpdates } from './earth.js';
+import { propagateOrbit, R_EARTH, MU_EARTH } from './orbit.js';
+import { loadEarthMap } from './earth.js';
+import { SEASONS, sunDirectionEci, sunDirectionEcef } from './solar.js';
+import { buildOrbitPaths, ORBIT_STYLES } from './scene-content.js';
+import { coordinateTraces, mapTraces, mapLayout, timeUpdate3d, timeUpdateMap, LIGHT_LABELS } from './chart-content.js';
 
 const definitions = [
   {key:'a',name:'軌道長半径',symbol:'a',unit:'km',min:6578,max:50000,step:10,value:6878},
@@ -17,10 +20,9 @@ const $ = (id) => document.getElementById(id);
 const initialized = new Set();
 const cameras = new Map();
 const cameraListeners = new Set();
-const orbitColor = '#55d9b0';
-const markerColor = '#fb875e';
-const panelColor = '#0f172a';
-let orbit, debounce;
+const panelColor = '#020617';
+let orbit, paths, debounce;
+let season = 'equinox';
 let index = 0, initial = true, busy = false, pending = null, failed = false, earthReady = false;
 
 function normalizeInput(field,value) {
@@ -114,12 +116,21 @@ function updateReadout() {
   $('time-index').setAttribute('aria-valuetext',`${timeLabel(orbit.times[index])}、高度 ${Math.round(orbit.alt[index])} km`);
   $('time-index').value = index;
   if (document.activeElement !== $('time-index-number')) $('time-index-number').value = index;
+  const state=paths.states[index];
+  $('satellite-lighting').textContent=`衛星：${LIGHT_LABELS[state]}`;
+  $('satellite-lighting').style.color=ORBIT_STYLES[state].color;
+  $('satellite-lighting').dataset.state=state;
+}
+function sunFor(view,time=orbit.times[index],selectedSeason=season) {
+  const declination=SEASONS[selectedSeason].declinationDeg;
+  return view==='eci'?sunDirectionEci(declination):sunDirectionEcef(declination,time);
 }
 function calculate() {
   if (!earthReady || failed) return;
   if (!window.Plotly) { showError(new Error('描画ライブラリを読み込めません。ネットワーク接続を確認してください。')); return; }
   try { orbit = propagateOrbit(values); }
   catch (error) { showError(error); return; }
+  paths=buildOrbitPaths(orbit,sunFor('eci',0));
   if (initial) { index = Math.floor(orbit.times.length/4); initial = false; }
   index = Math.min(index,orbit.times.length-1);
   $('time-index').max = orbit.times.length-1;
@@ -134,7 +145,6 @@ function scheduleCalculation() {
 
 const config = {
   responsive:true,displaylogo:false,scrollZoom:true,
-  topojsonURL:new URL('../assets/',import.meta.url).href,
   modeBarButtonsToRemove:['sendDataToCloud','select2d','lasso2d'],
   toImageButtonOptions:{format:'png',filename:'orbital-elements',scale:2},
 };
@@ -143,15 +153,6 @@ const baseLayout = {
   font:{family:'"Segoe UI", "Yu Gothic UI", sans-serif',size:10,color:'#94a3b8'},
   margin:{l:5,r:5,t:5,b:15},showlegend:false,uirevision:'orbit-visualizer',
 };
-function coordinateTraces(coordinates,view) {
-  const x = coordinates.map((r) => r[0]), y = coordinates.map((r) => r[1]), z = coordinates.map((r) => r[2]);
-  const selected = coordinates[index];
-  const theta = view === 'eci' ? OMEGA_EARTH*orbit.times[index] : 0;
-  return [...makeEarthTraces(theta),
-    {type:'scatter3d',uid:`${view}-orbit`,x,y,z,mode:'lines',name:'軌道',line:{width:4,color:orbitColor},hovertemplate:'x: %{x:.1f} km<br>y: %{y:.1f} km<br>z: %{z:.1f} km<extra>軌道</extra>'},
-    {type:'scatter3d',uid:`${view}-satellite`,x:[selected[0]],y:[selected[1]],z:[selected[2]],mode:'markers',name:'衛星',marker:{size:5,color:markerColor},hovertemplate:'x: %{x:.1f} km<br>y: %{y:.1f} km<br>z: %{z:.1f} km<extra>選択時刻の衛星</extra>'},
-  ];
-}
 function captureCamera(view) {
   const camera = $(`plot-${view}`).layout?.scene?.camera;
   if (camera) cameras.set(view,structuredClone(camera));
@@ -191,14 +192,11 @@ async function renderCharts() {
   for (const view of views) {
     const container = $(`plot-${view}`);
     if (view === 'map') {
-      await Plotly.react(container,[
-        {type:'scattergeo',lat:orbit.lat,lon:orbit.lon,mode:'lines',name:'地上軌跡',line:{color:orbitColor,width:2},hovertemplate:'緯度 %{lat:.2f}°<br>経度 %{lon:.2f}°<extra>地上軌跡</extra>'},
-        {type:'scattergeo',lat:[orbit.lat[index]],lon:[orbit.lon[index]],mode:'markers',name:'衛星',marker:{size:8,color:markerColor},hovertemplate:'緯度 %{lat:.2f}°<br>経度 %{lon:.2f}°<extra>選択時刻の衛星</extra>'},
-      ],{...baseLayout,margin:{l:8,r:8,t:8,b:15},geo:{projection:{type:'mercator'},resolution:110,bgcolor:panelColor,showcountries:true,countrycolor:'#526174',showcoastlines:true,coastlinecolor:'#657286',showland:true,landcolor:'#766956',showocean:true,oceancolor:'#233f59',showlakes:true,lakecolor:'#233f59',showframe:false,lataxis:{showgrid:true,gridcolor:'#496176',range:[-80,80]},lonaxis:{showgrid:true,gridcolor:'#496176'},uirevision:'ground-track'}},config);
+      await Plotly.react(container,mapTraces(orbit,paths,index,sunFor('map')),mapLayout(baseLayout),config);
     } else {
       const layout = threeDimensionalLayout(view);
       for (const axis of ['xaxis','yaxis','zaxis']) layout.scene[axis].range = [-extent,extent];
-      await Plotly.react(container,coordinateTraces(orbit[view],view),layout,config);
+      await Plotly.react(container,coordinateTraces(orbit,paths,view,index,sunFor(view)),layout,config);
       if (!cameraListeners.has(view)) {
         container.on('plotly_relayout',() => captureCamera(view));
         cameraListeners.add(view);
@@ -211,21 +209,15 @@ async function updateTime() {
   // Geography rotates in ECI only. Cameras and the ECEF globe stay fixed.
   const selectedIndex = index;
   const selectedOrbit = orbit;
+  const selectedPaths = paths;
+  const selectedSeason = season;
   for (const view of visibleViews()) {
     if (!initialized.has(view)) { pending = 'orbit'; continue; }
     const container = $(`plot-${view}`);
-    if (view === 'map') await Plotly.restyle(container,{lat:[[selectedOrbit.lat[selectedIndex]]],lon:[[selectedOrbit.lon[selectedIndex]]]},[1]);
-    else {
-      const r = selectedOrbit[view][selectedIndex];
-      if (view === 'eci') {
-        const updates = earthRotationUpdates(OMEGA_EARTH*selectedOrbit.times[selectedIndex]);
-        await Plotly.restyle(container,{
-          x:[updates[0].x[0],updates[1].x[0],[r[0]]],
-          y:[updates[0].y[0],updates[1].y[0],[r[1]]],
-          z:[container.data[0].z,container.data[1].z,[r[2]]],
-        },[0,1,3]);
-      } else await Plotly.restyle(container,{x:[[r[0]]],y:[[r[1]]],z:[[r[2]]]},[3]);
-    }
+    const sun=sunFor(view,selectedOrbit.times[selectedIndex],selectedSeason);
+    const update=view==='map'?timeUpdateMap(selectedOrbit,selectedIndex,sun):timeUpdate3d(container,selectedOrbit,selectedPaths,view,selectedIndex,sun);
+    await Plotly.restyle(container,update.data,update.indices);
+    if(view==='map')await Plotly.restyle(container,{'marker.color':ORBIT_STYLES[selectedPaths.states[selectedIndex]].color,'marker.line.color':selectedPaths.states[selectedIndex]==='sunlit'?'#fde047':'#a5b4fc'},[7]);
   }
 }
 function selectTime(value,{commit=false}={}) {
@@ -247,9 +239,16 @@ $('time-index-number').addEventListener('keydown',(event) => {
   if (event.key === 'Enter') { event.preventDefault(); commitTime(); }
 });
 for (const view of ['eci','ecef','map']) $(`show-${view}`).addEventListener('change',() => queueRender('orbit'));
+$('season').addEventListener('change',()=>{
+  season=$('season').value;
+  if(!orbit || !earthReady)return;
+  paths=buildOrbitPaths(orbit,sunFor('eci',0));
+  updateReadout();queueRender('orbit');
+});
 $('reset').addEventListener('click',() => {
   clearTimeout(debounce); debounce = undefined;
   Object.assign(values,defaults);
+  season='equinox';$('season').value=season;
   for (const field of definitions) { $(field.key).value = field.value; syncSlider(field,field.value); }
   for (const view of ['eci','ecef','map']) $(`show-${view}`).checked = true;
   initial = true; calculate(); $('time-index-number').value = index;

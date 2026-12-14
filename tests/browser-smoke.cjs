@@ -112,11 +112,11 @@ async function checkInputBeforeEarthMapLoads() {
   startup.on('pageerror', (error) => errors.push(error.message));
   let releaseEarth;
   const earthGate = new Promise((resolve) => { releaseEarth = resolve; });
-  await startup.route('**/earth-map.json', async (route) => {
+  await startup.route('**/earth-texture.json', async (route) => {
     await earthGate;
     await route.continue();
   });
-  const earthRequested = startup.waitForRequest((request) => new URL(request.url()).pathname.endsWith('/earth-map.json'));
+  const earthRequested = startup.waitForRequest((request) => new URL(request.url()).pathname.endsWith('/earth-texture.json'));
   try {
     await startup.goto(base.href, { waitUntil: 'domcontentloaded' });
     await earthRequested;
@@ -166,7 +166,7 @@ async function run() {
     assert.equal(await page.locator('.chart-panel:visible').count(), 3);
     assert.equal(await page.locator('#plot-eci .gl-container').count(), 1);
     assert.equal(await page.locator('#plot-ecef .gl-container').count(), 1);
-    assert.equal(await page.locator('#plot-map .geo').count(), 1);
+    assert.equal(await page.locator('#plot-map .scatterlayer').count(), 1);
     const globes = await page.evaluate(() => ['eci', 'ecef'].map((view) => {
       const graph = document.getElementById(`plot-${view}`);
       const earth = graph.data[0];
@@ -176,7 +176,7 @@ async function run() {
     for (const globe of globes) {
       assert(globe.colors >= 2, 'Earth must show land and ocean');
       assert.equal(globe.opacity, 1, 'The geographic Earth must be opaque');
-      assert.equal(globe.traces, 4, 'Earth, boundaries, orbit and satellite traces must exist');
+      assert.equal(globe.traces, 9, 'Earth, graticule, orbit, satellite, eclipse paths and solar geometry must exist');
     }
     assert.equal(await page.getByText('同じ軌道を、3つの視点で。', { exact: true }).count(), 0);
     assert.equal(await page.getByText('表示中', { exact: true }).count(), 0);

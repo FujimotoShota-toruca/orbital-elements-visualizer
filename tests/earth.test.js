@@ -1,68 +1,91 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { geographicToCartesian, loadEarthMap, makeEarthTraces, earthRotationUpdates } from '../src/earth.js';
+import { geographicToCartesian, loadEarthMap, makeEarthTraces, earthRotationUpdates, illuminatedRgb } from '../src/earth.js';
 import { R_EARTH, OMEGA_EARTH } from '../src/orbit.js';
+import { sunDirectionEci, sunDirectionEcef } from '../src/solar.js';
 
 const tolerance = 1e-9;
 function close(actual, expected) {
-  assert(Math.abs(actual - expected) < tolerance, `${actual} differs from ${expected}`);
+  assert(Math.abs(actual-expected) < tolerance, `${actual} differs from ${expected}`);
 }
+const texture = JSON.parse(await readFile(new URL('../assets/earth-texture.json',import.meta.url),'utf8'));
+const vertex = (longitude,latitude) => Math.round((latitude+90)/texture.resolution)*texture.width+Math.round((longitude+180)/texture.resolution);
+await loadEarthMap(async (url) => ({ok:true,json:async () => JSON.parse(await readFile(url,'utf8'))}));
 
-test('geographic coordinates use east-positive longitude and the north-pole z axis', () => {
-  const greenwich = geographicToCartesian(0, 0);
-  const east = geographicToCartesian(90, 0);
-  const north = geographicToCartesian(0, 90);
+test('geographic axes and eastward ECI rotation retain physical distances', () => {
+  const greenwich = geographicToCartesian(0,0);
+  const east = geographicToCartesian(90,0);
+  const north = geographicToCartesian(0,90);
   for (let index = 0; index < 3; index++) {
-    close(greenwich[index], [R_EARTH, 0, 0][index]);
-    close(east[index], [0, R_EARTH, 0][index]);
-    close(north[index], [0, 0, R_EARTH][index]);
+    close(greenwich[index],[R_EARTH,0,0][index]);
+    close(east[index],[0,R_EARTH,0][index]);
+    close(north[index],[0,0,R_EARTH][index]);
   }
+  const hour = geographicToCartesian(0,0,OMEGA_EARTH*3600);
+  close(Math.atan2(hour[1],hour[0]),OMEGA_EARTH*3600);
+  close(Math.hypot(...hour),R_EARTH);
 });
 
-test('an Earth-fixed point rotates eastward in ECI and stays fixed in ECEF', () => {
-  const hour = 3600;
-  const fixed = geographicToCartesian(0, 0);
-  const inertial = geographicToCartesian(0, 0, OMEGA_EARTH * hour);
-  close(Math.atan2(inertial[1], inertial[0]), OMEGA_EARTH * hour);
-  assert(inertial[1] > 0);
-  close(Math.hypot(...inertial), R_EARTH);
-  assert.deepEqual(geographicToCartesian(0, 0, 0), fixed);
+test('photographic mesh retains world orientation, a closed seam and outward faces', () => {
+  assert.equal(texture.rgb.length,texture.width*texture.height);
+  assert(new Set(texture.rgb.map(String)).size > 1000,'The globe uses photographic RGB detail');
+  const pacific = texture.rgb[vertex(-140,0)];
+  const sahara = texture.rgb[vertex(20,24)];
+  assert(pacific[2] > pacific[0],'Pacific sample should be blue ocean');
+  assert(sahara[0] > sahara[2],'Sahara sample should retain its warm land color');
+  for (let row = 0; row < texture.height; row++) {
+    assert.deepEqual(texture.rgb[row*texture.width],texture.rgb[(row+1)*texture.width-1],'Longitude seam must close');
+  }
+  const [earth,grid] = makeEarthTraces(0);
+  assert.equal(earth.type,'mesh3d');
+  assert.equal(earth.opacity,1);
+  assert.equal(grid.type,'scatter3d');
+  assert.equal(grid.opacity,.12);
+  assert(earth.x.length+grid.x.length < 30000,'Keep geometry compact for interactive updates');
+  assert.equal(earth.i.length,(texture.width-1)*(texture.height-1)*2);
+  const equator = vertex(0,0);
+  close(earth.x[equator],R_EARTH); close(earth.y[equator],0); close(earth.z[equator],0);
+  assert.equal(earth.vertexcolor[equator],`rgb(${illuminatedRgb(texture.rgb[equator]).join(',')})`);
+  const triangle = (45*(texture.width-1)+90)*2;
+  const points = [earth.i[triangle],earth.j[triangle],earth.k[triangle]].map((index) => [earth.x[index],earth.y[index],earth.z[index]]);
+  const left = points[1].map((value,index) => value-points[0][index]);
+  const right = points[2].map((value,index) => value-points[0][index]);
+  const normal = [left[1]*right[2]-left[2]*right[1],left[2]*right[0]-left[0]*right[2],left[0]*right[1]-left[1]*right[0]];
+  assert(normal.reduce((sum,value,index) => sum+value*points[0][index],0) > 0,'Mesh faces must point outward');
+  assert(!('camera' in earth) && !('camera' in grid));
 });
 
-test('bundled map retains known continents and oceans and produces two camera-free traces', async () => {
-  const assets = new URL('../assets/', import.meta.url);
-  const raster = JSON.parse(await readFile(new URL('earth-map.json', assets), 'utf8'));
-  const isLand = (longitude, latitude) => raster.land[Math.round((latitude + 90) / raster.resolution)][Math.round((longitude + 180) / raster.resolution)] === '1';
-  assert(isLand(20, 0), 'central Africa should be land');
-  assert(isLand(100, 40), 'central Asia should be land');
-  assert(isLand(-100, 40), 'North America should be land');
-  assert(isLand(136, -26), 'Australia should be land');
-  assert(isLand(0, -90), 'South Pole should be Antarctic land');
-  assert(!isLand(-140, 0), 'central Pacific should be ocean');
-  assert(!isLand(-30, 0), 'equatorial Atlantic should be ocean');
-  assert(!isLand(70, -30), 'Indian Ocean should be ocean');
-  assert(!isLand(0, 90), 'North Pole should be ocean');
-  for (const row of raster.land) assert.equal(row[0], row.at(-1), 'map seam should close');
+test('ECI and ECEF illuminate the same geographic vertices in every seasonal direction', () => {
+  for (const declination of [-23.44,0,23.44]) {
+    const time = 5400;
+    const inertial = makeEarthTraces(OMEGA_EARTH*time,sunDirectionEci(declination))[0];
+    const fixed = makeEarthTraces(0,sunDirectionEcef(declination,time))[0];
+    assert.deepEqual(inertial.vertexcolor,fixed.vertexcolor,'Lighting must agree for corresponding Earth-fixed locations');
+  }
+  const equator = vertex(0,0);
+  const updates = earthRotationUpdates(Math.PI/2,[0,1,0]);
+  close(updates[0].x[0][equator],0); close(updates[0].y[0][equator],R_EARTH);
+  const fixed = earthRotationUpdates(0,[1,0,0]);
+  close(fixed[0].x[0][equator],R_EARTH); close(fixed[0].y[0][equator],0);
+  assert.equal(updates[0].vertexcolor[0].length,texture.rgb.length);
+  assert(!('z' in updates[0]),'Earth rotation must not rebuild the invariant z coordinates');
+});
 
-  await loadEarthMap(async (url) => ({ ok: true, json: async () => JSON.parse(await readFile(url, 'utf8')) }));
-  const traces = makeEarthTraces(0);
-  assert.equal(traces.length, 2);
-  assert.equal(traces[0].opacity, 1);
-  assert.equal(traces[0].type, 'surface');
-  assert.equal(traces[1].type, 'scatter3d');
-  assert(new Set(traces[0].surfacecolor.flat()).size === 2);
-  assert(traces[0].x.flat().length + traces[1].x.length < 30000, 'keep the globe geometry compact');
-  assert(!('camera' in traces[0]) && !('camera' in traces[1]));
-
-  const angle = Math.PI / 2;
-  const updates = earthRotationUpdates(angle);
-  const row = Math.round(90 / raster.resolution);
-  const column = Math.round(180 / raster.resolution);
-  close(updates[0].x[0][row][column], 0);
-  close(updates[0].y[0][row][column], R_EARTH);
-  const fixed = earthRotationUpdates(0);
-  close(fixed[0].x[0][row][column], R_EARTH);
-  close(fixed[0].y[0][row][column], 0);
-  assert(!('z' in updates[0]), 'rotation does not rebuild the unchanged z grid');
+test('night remains readable and seasonal illumination switches the polar day', () => {
+  const color = [120,150,190];
+  const noon = illuminatedRgb(color,1);
+  const night = illuminatedRgb(color,-1);
+  const horizon = illuminatedRgb(color,0);
+  assert(noon.every((value,index) => value > night[index]));
+  assert(night.every((value) => value > 0),'Night-side geography remains visible');
+  assert.deepEqual(horizon,noon,'The terminator belongs to the day-side boundary');
+  assert.deepEqual(illuminatedRgb(color,.1),noon,'The entire day side keeps the photographic color');
+  assert.deepEqual(illuminatedRgb(color,-.1),night,'The entire night side uses one translucent-shadow level');
+  const north = vertex(0,90), south = vertex(0,-90);
+  const winter = makeEarthTraces(0,sunDirectionEci(-23.44))[0];
+  const summer = makeEarthTraces(0,sunDirectionEci(23.44))[0];
+  const brightness = (value) => value.match(/\d+/g).map(Number).reduce((sum,channel) => sum+channel,0);
+  assert(brightness(summer.vertexcolor[north]) > brightness(winter.vertexcolor[north]));
+  assert(brightness(winter.vertexcolor[south]) > brightness(summer.vertexcolor[south]));
 });

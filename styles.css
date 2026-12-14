@@ -109,8 +109,16 @@ input[type=range] { width: 100%; margin: 0; height: 18px; accent-color: var(--ac
 .chart-help { display: flex; gap: 17px; align-items: center; color: var(--muted); font-size: 10px; padding: 12px 3px; flex-wrap: wrap; }
 .chart-help > span { display: flex; align-items: center; gap: 6px; }
 .chart-help i { display: inline-block; }
-.legend-orbit { width: 17px; height: 2px; background: var(--green); }
-.legend-satellite { width: 6px; height: 6px; border-radius: 50%; background: var(--orange); }
+.legend-orbit { width: 17px; height: 2px; background: #22c55e; }
+.legend-penumbra { width: 17px; height: 0; border-top: 2px dashed #f59e0b; }
+.legend-umbra { width: 17px; height: 0; border-top: 2px dotted #7c3aed; }
+.legend-terminator { width: 17px; height: 0; border-top: 1px dashed #fef08a; }
+.legend-satellite { width: 6px; height: 6px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 2px #fde047; }
+.season-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #cbd5e1; font-size: 12px; }
+.season-field select { color: var(--text); background: #101f35; border: 1px solid rgba(103,232,249,.28); border-radius: 6px; padding: 6px 8px; font: inherit; min-width: 132px; }
+.mode-note { color: var(--muted); font-size: 10px; line-height: 1.8; margin: 9px 0 0; }
+.timeline-label { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.illumination-badge { color: #22c55e; border: 1px solid currentColor; border-radius: 5px; padding: 2px 7px; font-size: 10px; white-space: nowrap; }
 .interaction-hint { margin-left: auto; color: #687c98; }
 .empty-state { padding: 90px 20px; text-align: center; border: 1px dashed var(--line); border-radius: 15px; color: var(--muted); }
 .error-message { padding: 14px 18px; color: #fecaca; border: 1px solid rgba(248, 113, 113, .4); background: rgba(127, 29, 29, .15); border-radius: 9px; line-height: 1.8; }
