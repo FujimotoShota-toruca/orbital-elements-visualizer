@@ -1,0 +1,13 @@
+{
+  "name": "orbital-elements-visualizer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Interactive orbital-elements visualizer for GitHub Pages",
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": { "node": ">=22" },
+  "license": "MIT"
+}
