@@ -23,7 +23,7 @@
   <div class="workspace">
     <aside class="sidebar" aria-label="軌道の設定">
       <div class="sidebar-heading"><div><p class="eyebrow">ORBIT SETTINGS</p><h1>軌道6要素</h1></div><button id="reset" type="button" class="quiet-button">初期値に戻す</button></div>
-      <p class="sidebar-intro">要素を動かして、軌道の変化を確かめる。</p>
+      <p class="sidebar-intro">数値を直接入力して指定できます。</p>
       <form id="orbit-controls" autocomplete="off">
         <div id="element-controls"></div>
         <fieldset class="control-section"><legend>伝搬・描画</legend><div id="time-controls"></div></fieldset>
@@ -36,21 +36,20 @@
       <details class="sidebar-note"><summary>計算モデルについて</summary><p>二体問題、球体地球、一定の地球自転角速度を仮定します。ECIとECEFの初期回転角は0です。</p><p>大気抵抗・J2摂動、実日時刻に対応したGMST計算は含みません。</p></details>
     </aside>
     <main id="visualization" class="main-content">
-      <div class="page-heading"><div><p class="eyebrow">ORBIT EXPLORER</p><h2>同じ軌道を、3つの視点で。</h2><p class="page-description">慣性系・地球固定系・地上軌跡を見比べて、衛星の動きを読み解きます。</p></div><span id="calculation-status" class="status" role="status" aria-live="polite">準備中</span></div>
       <section class="metrics" aria-label="選択時刻の軌道情報">
         <div class="metric"><span class="metric-label">表示時刻</span><div><strong id="metric-time">—</strong><span class="metric-unit">経過時間</span></div></div>
         <div class="metric"><span class="metric-label">衛星高度</span><div><strong id="metric-altitude">—</strong><span class="metric-unit">km</span></div></div>
         <div class="metric"><span class="metric-label">軌道周期</span><div><strong id="metric-period">—</strong><span class="metric-unit">min</span></div></div>
       </section>
       <section class="timeline-panel" aria-label="表示時刻の選択">
-        <div class="timeline-heading"><label for="time-index">表示時刻を動かす</label><output id="time-readout" for="time-index">—</output></div>
+        <div class="timeline-heading"><label for="time-index">表示時刻を動かす</label><div class="timeline-readout"><output id="time-readout" for="time-index time-index-number">—</output><label class="index-input-label" for="time-index-number">k<input class="number-input index-input" id="time-index-number" type="number" min="0" max="1" value="0" step="1" aria-label="表示時刻のステップ番号"></label></div></div>
         <input id="time-index" type="range" min="0" max="1" value="0" step="1" aria-describedby="timeline-hint">
         <div class="timeline-ends"><span>00:00:00</span><span id="timeline-hint">赤いマーカーが選択時刻の衛星位置です</span><span id="time-end">06:00:00</span></div>
       </section>
       <p id="error-message" class="error-message" role="alert" hidden></p>
       <section id="charts" class="charts" aria-label="軌道の可視化">
-        <article id="panel-eci" class="chart-panel"><div class="chart-heading"><div><span class="chart-number">01</span><h3>ECI <span>地球中心慣性系</span></h3></div><span class="chart-tag">3D</span></div><p class="chart-description">宇宙に対して固定した座標で見る軌道</p><div id="plot-eci" class="plot" role="img" aria-label="ECI座標系の3次元軌道"></div></article>
-        <article id="panel-ecef" class="chart-panel"><div class="chart-heading"><div><span class="chart-number">02</span><h3>ECEF <span>地球固定系</span></h3></div><span class="chart-tag">3D</span></div><p class="chart-description">自転する地球と一緒に回る座標で見る軌道</p><div id="plot-ecef" class="plot" role="img" aria-label="ECEF座標系の3次元軌道"></div></article>
+        <article id="panel-eci" class="chart-panel"><div class="chart-heading"><div><span class="chart-number">01</span><h3>ECI <span>地球中心慣性系</span></h3></div><span class="chart-tag">3D</span></div><p class="chart-description">地球は自転。慣性系に固定した視点で見る軌道</p><div id="plot-eci" class="plot" role="img" aria-label="ECI座標系の3次元軌道"></div></article>
+        <article id="panel-ecef" class="chart-panel"><div class="chart-heading"><div><span class="chart-number">02</span><h3>ECEF <span>地球固定系</span></h3></div><span class="chart-tag">3D</span></div><p class="chart-description">地球は静止。地球とともに回る視点で見る軌道</p><div id="plot-ecef" class="plot" role="img" aria-label="ECEF座標系の3次元軌道"></div></article>
         <article id="panel-map" class="chart-panel"><div class="chart-heading"><div><span class="chart-number">03</span><h3>地上軌跡 <span>緯度・経度</span></h3></div><span class="chart-tag">MAP</span></div><p class="chart-description">衛星の直下点を地図に投影した軌跡</p><div id="plot-map" class="plot" role="img" aria-label="メルカトル地図上の衛星地上軌跡"></div></article>
       </section>
       <div id="empty-state" class="empty-state" hidden>左の「表示する視点」から、見たい図を選んでください。</div>

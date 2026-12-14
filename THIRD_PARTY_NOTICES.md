@@ -14,6 +14,8 @@
 - Plotly's default 110 m world topology for its geographic traces. Geographic source data is derived from Natural Earth (public domain).
 - Natural Earth: https://www.naturalearthdata.com/about/terms-of-use/
 
+`assets/earth-map.json` is a derived land/ocean mask generated from the same bundled topology using `scripts/generate-earth-map.js`. The 3D globe reuses its geographic boundaries and this mask; no external imagery service is used.
+
 The map depicts geographic boundaries for educational visualization and does not express a position on their status.
 
 ## Original orbital model
