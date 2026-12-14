@@ -29,6 +29,12 @@
         <fieldset class="control-section"><legend>伝搬・描画</legend><div id="time-controls"></div></fieldset>
         <fieldset class="control-section"><legend>季節・日照</legend><label class="season-field" for="season">季節モード<select id="season"><option value="winter">冬至</option><option value="equinox" selected>春分・秋分</option><option value="summer">夏至</option></select></label><p class="mode-note">季節別の模式表示。開始時刻は経度0°の正午です。</p></fieldset>
       </form>
+      <fieldset class="control-section display-controls"><legend>表示オプション</legend>
+        <label class="display-option"><input id="show-illumination" type="checkbox" checked><span>軌道の日照・日陰の色分け<small>OFFで全期間を同じ色に</small></span></label>
+        <label class="display-option"><input id="show-shadow" type="checkbox" checked><span>地表の夜側・昼夜境界</span></label>
+        <label class="display-option"><input id="show-sun" type="checkbox" checked><span>太陽マーカー</span></label>
+        <label class="season-field map-style-field" for="map-style">mapの種類<select id="map-style"><option value="photo" selected>写真</option><option value="simple">簡易（海・陸）</option></select></label>
+      </fieldset>
       <fieldset class="control-section view-controls"><legend>表示する視点</legend>
         <label class="view-option"><input id="show-eci" type="checkbox" checked><span><strong>ECI</strong><small>地球中心慣性系</small></span></label>
         <label class="view-option"><input id="show-ecef" type="checkbox" checked><span><strong>ECEF</strong><small>地球固定系</small></span></label>
@@ -51,10 +57,10 @@
       <section id="charts" class="charts" aria-label="軌道の可視化">
         <article id="panel-eci" class="chart-panel"><div class="chart-heading"><div><span class="chart-number">01</span><h3>ECI <span>地球中心慣性系</span></h3></div><span class="chart-tag">3D</span></div><p class="chart-description">地球は自転。慣性系に固定した視点で見る軌道</p><div id="plot-eci" class="plot" role="img" aria-label="ECI座標系の3次元軌道"></div></article>
         <article id="panel-ecef" class="chart-panel"><div class="chart-heading"><div><span class="chart-number">02</span><h3>ECEF <span>地球固定系</span></h3></div><span class="chart-tag">3D</span></div><p class="chart-description">地球は静止。地球とともに回る視点で見る軌道</p><div id="plot-ecef" class="plot" role="img" aria-label="ECEF座標系の3次元軌道"></div></article>
-        <article id="panel-map" class="chart-panel"><div class="chart-heading"><div><span class="chart-number">03</span><h3>地上軌跡 <span>緯度・経度</span></h3></div><span class="chart-tag">MAP</span></div><p class="chart-description">地球写真の正距円筒図。暗い部分は地表の夜</p><div id="plot-map" class="plot" role="img" aria-label="地球写真上の衛星地上軌跡と昼夜境界"></div></article>
+        <article id="panel-map" class="chart-panel"><div class="chart-heading"><div><span class="chart-number">03</span><h3>地上軌跡 <span>緯度・経度</span></h3></div><span class="chart-tag">MAP</span></div><p id="map-description" class="chart-description">地球写真の正距円筒図。暗い部分は地表の夜</p><div id="plot-map" class="plot" role="img" aria-label="地図上の衛星地上軌跡と昼夜境界"></div></article>
       </section>
       <div id="empty-state" class="empty-state" hidden>左の「表示する視点」から、見たい図を選んでください。</div>
-      <div class="chart-help"><span><i class="legend-orbit"></i>日照</span><span><i class="legend-penumbra"></i>半影</span><span><i class="legend-umbra"></i>本影</span><span><i class="legend-terminator"></i>昼夜境界</span><span><i class="legend-satellite"></i>選択時刻の衛星</span><span class="interaction-hint">3D図：ドラッグで回転 ／ ホイールで拡大・縮小</span></div>
+      <div class="chart-help"><span id="legend-uniform" hidden><i class="legend-orbit"></i>軌道</span><span id="legend-sunlit"><i class="legend-orbit"></i>日照</span><span id="legend-penumbra"><i class="legend-penumbra"></i>半影</span><span id="legend-umbra"><i class="legend-umbra"></i>本影</span><span id="legend-terminator"><i class="legend-terminator"></i>昼夜境界</span><span><i class="legend-satellite"></i>選択時刻の衛星</span><span class="interaction-hint">3D図：ドラッグで回転 ／ ホイールで拡大・縮小</span></div>
       <footer class="footer"><details><summary>利用上の注意・プライバシー</summary><div class="terms"><p>本アプリは教育・デモ目的で提供されます。設計・運用・航法等には利用しないでください。出力結果の正確性・有用性・特定目的適合性を保証しません。本アプリの利用により生じた損害について、製作者は一切の責任を負いません。</p><p>不正アクセス、過度なリクエスト、法令違反は禁止します。第三者コンテンツは各ライセンスに従います。準拠法は日本法です。</p><p>入力した軌道要素の計算はブラウザー内で完結し、アプリからサーバーへ送信・保存しません。個人情報の能動的な収集や外部解析ツールの利用はありません。配信元のGitHub Pagesではアクセスログが記録される場合があります。</p><p>お問い合わせ：<a href="https://github.com/FujimotoShota-toruca/orbital-elements-visualizer/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a> ／ <a href="./THIRD_PARTY_NOTICES.md">第三者ライセンス</a></p></div></details><span>Orbital Elements Visualizer</span></footer>
       <noscript><p class="error-message">可視化を利用するには、ブラウザーでJavaScriptを有効にしてください。</p></noscript>
     </main>

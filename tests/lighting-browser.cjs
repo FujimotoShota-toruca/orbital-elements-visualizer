@@ -143,7 +143,7 @@ function iso(views) {
 function style(lines,label) {
   for(const [index,color] of ['#22c55e','#f59e0b','#7c3aed'].entries()) {
     assert.equal(String(lines[index].color).toLowerCase(),color,`${label} illumination color`);
-    assert.equal(lines[index].width,2,`${label} orbit width`);
+    assert.equal(lines[index].width,label==='map'?2:4,`${label} orbit width`);
     if(index===0)assert(!lines[index].dash || lines[index].dash==='solid',`${label} sunlight should be solid`);
     else assert(lines[index].dash && lines[index].dash!=='solid',`${label} shadow should be dashed`);
   }

@@ -183,8 +183,20 @@ function threeDimensionalLayout(view) {
   return {...baseLayout,scene:{aspectmode:'manual',aspectratio:{x:1,y:1,z:1},domain:squareSceneDomain($(`plot-${view}`)),bgcolor:panelColor,xaxis:axis('x [km]'),yaxis:axis('y [km]'),zaxis:axis('z [km]'),camera,uirevision:`${view}-camera`}};
 }
 function visibleViews() { return ['eci','ecef','map'].filter((view) => $(`show-${view}`).checked); }
+function displayOptions() {
+  return {illumination:$('show-illumination').checked,shadow:$('show-shadow').checked,
+    sun:$('show-sun').checked,mapStyle:$('map-style').value};
+}
+function updateDisplayLabels(options) {
+  $('legend-uniform').hidden=options.illumination;
+  for(const name of ['sunlit','penumbra','umbra'])$(`legend-${name}`).hidden=!options.illumination;
+  $('legend-terminator').hidden=!options.shadow;
+  $('map-description').textContent=`${options.mapStyle==='simple'?'海と陸を分けた簡易地図':'地球写真'}の正距円筒図${options.shadow?'。暗い部分は地表の夜':''}`;
+}
 async function renderCharts() {
   const views = visibleViews();
+  const options=displayOptions();
+  updateDisplayLabels(options);
   $('charts').dataset.count = views.length;
   $('empty-state').hidden = views.length > 0;
   for (const view of ['eci','ecef','map']) $(`panel-${view}`).hidden = !views.includes(view);
@@ -192,11 +204,18 @@ async function renderCharts() {
   for (const view of views) {
     const container = $(`plot-${view}`);
     if (view === 'map') {
-      await Plotly.react(container,mapTraces(orbit,paths,index,sunFor('map')),mapLayout(baseLayout),config);
+      const layout=mapLayout(baseLayout,options);
+      if(initialized.has('map')) {
+        for(const axis of ['xaxis','yaxis']) {
+          const range=container.layout?.[axis]?.range;
+          if(range)layout[axis].range=[...range];
+        }
+      }
+      await Plotly.react(container,mapTraces(orbit,paths,index,sunFor('map'),options),layout,config);
     } else {
       const layout = threeDimensionalLayout(view);
       for (const axis of ['xaxis','yaxis','zaxis']) layout.scene[axis].range = [-extent,extent];
-      await Plotly.react(container,coordinateTraces(orbit,paths,view,index,sunFor(view)),layout,config);
+      await Plotly.react(container,coordinateTraces(orbit,paths,view,index,sunFor(view),options),layout,config);
       if (!cameraListeners.has(view)) {
         container.on('plotly_relayout',() => captureCamera(view));
         cameraListeners.add(view);
@@ -211,13 +230,15 @@ async function updateTime() {
   const selectedOrbit = orbit;
   const selectedPaths = paths;
   const selectedSeason = season;
+  const options=displayOptions();
   for (const view of visibleViews()) {
     if (!initialized.has(view)) { pending = 'orbit'; continue; }
     const container = $(`plot-${view}`);
     const sun=sunFor(view,selectedOrbit.times[selectedIndex],selectedSeason);
-    const update=view==='map'?timeUpdateMap(selectedOrbit,selectedIndex,sun):timeUpdate3d(container,selectedOrbit,selectedPaths,view,selectedIndex,sun);
+    const update=view==='map'?timeUpdateMap(selectedOrbit,selectedIndex,sun,options):timeUpdate3d(container,selectedOrbit,selectedPaths,view,selectedIndex,sun,options);
     await Plotly.restyle(container,update.data,update.indices);
-    if(view==='map')await Plotly.restyle(container,{'marker.color':ORBIT_STYLES[selectedPaths.states[selectedIndex]].color,'marker.line.color':selectedPaths.states[selectedIndex]==='sunlit'?'#fde047':'#a5b4fc'},[7]);
+    const markerState=options.illumination?selectedPaths.states[selectedIndex]:'sunlit';
+    if(view==='map')await Plotly.restyle(container,{'marker.color':ORBIT_STYLES[markerState].color,'marker.line.color':markerState==='sunlit'?'#fde047':'#a5b4fc'},[7]);
   }
 }
 function selectTime(value,{commit=false}={}) {
@@ -239,6 +260,9 @@ $('time-index-number').addEventListener('keydown',(event) => {
   if (event.key === 'Enter') { event.preventDefault(); commitTime(); }
 });
 for (const view of ['eci','ecef','map']) $(`show-${view}`).addEventListener('change',() => queueRender('orbit'));
+for(const control of ['show-illumination','show-shadow','show-sun','map-style']) {
+  $(control).addEventListener('change',()=>queueRender('orbit'));
+}
 $('season').addEventListener('change',()=>{
   season=$('season').value;
   if(!orbit || !earthReady)return;
@@ -249,6 +273,8 @@ $('reset').addEventListener('click',() => {
   clearTimeout(debounce); debounce = undefined;
   Object.assign(values,defaults);
   season='equinox';$('season').value=season;
+  for(const control of ['show-illumination','show-shadow','show-sun'])$(control).checked=true;
+  $('map-style').value='photo';
   for (const field of definitions) { $(field.key).value = field.value; syncSlider(field,field.value); }
   for (const view of ['eci','ecef','map']) $(`show-${view}`).checked = true;
   initial = true; calculate(); $('time-index-number').value = index;

@@ -75,6 +75,11 @@ input[type=range] { width: 100%; margin: 0; height: 18px; accent-color: var(--ac
 .view-option input { accent-color: var(--accent); margin: 0; }
 .view-option strong { display: block; font-size: 11px; font-weight: 600; }
 .view-option small { display: block; font-size: 9px; color: var(--muted); }
+.display-controls { display: grid; gap: 10px; }
+.display-option { display: flex; align-items: center; gap: 9px; color: #cbd5e1; font-size: 12px; cursor: pointer; }
+.display-option input { margin: 0; accent-color: var(--accent); }
+.display-option small { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; }
+.map-style-field { margin-top: 4px; }
 .sidebar-note { border-top: 1px solid var(--line); margin-top: 19px; padding-top: 13px; color: var(--muted); font-size: 11px; }
 .sidebar-note summary { color: #b4c1d1; }
 .sidebar-note p { line-height: 1.8; }
