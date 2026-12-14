@@ -1,4 +1,4 @@
-import { propagateOrbit, MU_EARTH, OMEGA_EARTH } from './orbit.js';
+import { propagateOrbit, R_EARTH, MU_EARTH, OMEGA_EARTH } from './orbit.js';
 import { loadEarthMap, makeEarthTraces, earthRotationUpdates } from './earth.js';
 
 const definitions = [
@@ -156,11 +156,30 @@ function captureCamera(view) {
   const camera = $(`plot-${view}`).layout?.scene?.camera;
   if (camera) cameras.set(view,structuredClone(camera));
 }
+function isotropicViewExtent() {
+  // Include the globe and both complete plotted paths in one origin-centered cube.
+  // The same limit on all axes keeps a kilometre equally long in every direction.
+  let extent = R_EARTH*1.001;
+  for (const view of ['eci','ecef']) {
+    for (const position of orbit[view]) {
+      for (const component of position) extent = Math.max(extent,Math.abs(component));
+    }
+  }
+  return extent*1.06;
+}
+function squareSceneDomain(container) {
+  const width = Math.max(1,container.clientWidth-baseLayout.margin.l-baseLayout.margin.r);
+  const height = Math.max(1,container.clientHeight-baseLayout.margin.t-baseLayout.margin.b);
+  const xSpan = Math.min(1,height/width);
+  const ySpan = Math.min(1,width/height);
+  // Use the short side for both dimensions, leaving the camera and its zoom alone.
+  return {x:[(1-xSpan)/2,(1+xSpan)/2],y:[(1-ySpan)/2,(1+ySpan)/2]};
+}
 function threeDimensionalLayout(view) {
   const axis = (title) => ({title:{text:title,font:{size:10}},gridcolor:'#26344a',zerolinecolor:'#3c5169',showbackground:false,tickfont:{size:9},nticks:4,autorange:false});
   captureCamera(view);
   const camera = structuredClone(cameras.get(view) || {eye:{x:1.5,y:1.5,z:1},center:{x:0,y:0,z:0},up:{x:0,y:0,z:1}});
-  return {...baseLayout,scene:{aspectmode:'data',bgcolor:panelColor,xaxis:axis('x [km]'),yaxis:axis('y [km]'),zaxis:axis('z [km]'),camera,uirevision:`${view}-camera`}};
+  return {...baseLayout,scene:{aspectmode:'manual',aspectratio:{x:1,y:1,z:1},domain:squareSceneDomain($(`plot-${view}`)),bgcolor:panelColor,xaxis:axis('x [km]'),yaxis:axis('y [km]'),zaxis:axis('z [km]'),camera,uirevision:`${view}-camera`}};
 }
 function visibleViews() { return ['eci','ecef','map'].filter((view) => $(`show-${view}`).checked); }
 async function renderCharts() {
@@ -168,7 +187,7 @@ async function renderCharts() {
   $('charts').dataset.count = views.length;
   $('empty-state').hidden = views.length > 0;
   for (const view of ['eci','ecef','map']) $(`panel-${view}`).hidden = !views.includes(view);
-  const extent = values.a*(1+values.e)*1.06;
+  const extent = isotropicViewExtent();
   for (const view of views) {
     const container = $(`plot-${view}`);
     if (view === 'map') {
@@ -237,12 +256,26 @@ $('reset').addEventListener('click',() => {
 });
 
 let resizeFrame;
+async function resizePlot(view) {
+  const container = $(`plot-${view}`);
+  await Plotly.Plots.resize(container);
+  if (view === 'map' || $(`panel-${view}`).hidden) return;
+  const domain = squareSceneDomain(container);
+  const previous = container.layout.scene.domain;
+  if (['x','y'].some((axis) => domain[axis].some((value,index) => Math.abs(value-previous[axis][index]) > 1e-8))) {
+    await Plotly.relayout(container,{'scene.domain':domain});
+  }
+}
 const resizeObserver = new ResizeObserver(() => {
   cancelAnimationFrame(resizeFrame);
   resizeFrame = requestAnimationFrame(() => {
     for (const view of visibleViews()) {
       const container = $(`plot-${view}`);
-      if (initialized.has(view) && container.clientWidth > 0) void Plotly.Plots.resize(container);
+      if (initialized.has(view) && container.clientWidth > 0) {
+        void resizePlot(view).catch((error) => {
+          if (!$(`panel-${view}`).hidden) showError(error);
+        });
+      }
     }
   });
 });
