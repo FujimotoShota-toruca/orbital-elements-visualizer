@@ -18,7 +18,7 @@ function dependency(name, variable) {
 const base = new URL(process.env.BASE_URL || 'http://127.0.0.1:4173/');
 const output = path.resolve(process.env.ARTIFACT_DIR || '.test-artifacts/earth-style-reset');
 const defaults = {a:6878,e:.001,i:51.6,raan:0,argp:0,M0:0};
-const checks = [], errors = [], failures = [], external = [];
+const checks = [], errors = [], failures = [], external = [], requests = [];
 let browser, page, step = 'launch';
 const near = (actual,expected,label,tolerance=1e-8) => assert(Number.isFinite(actual) && Math.abs(actual-expected)<=tolerance,`${label}: ${actual} != ${expected}`);
 
@@ -55,6 +55,7 @@ async function snapshot() {
       const graph=document.getElementById(`plot-${view}`),scene=graph._fullLayout.scene,earth=graph.data[0];
       views[view]={
         type:earth.type,vertices:earth.x.length,triangles:earth.i.length,
+        background:scene.bgcolor,palette:[...new Set(earth.vertexcolor.map(String))].slice(0,4),
         geometryHash:hash([earth.x,earth.y,earth.z,earth.i,earth.j,earth.k]),
         colors:new Set(earth.vertexcolor.map(String)).size,colorHash:hash(earth.vertexcolor),
         camera:JSON.parse(JSON.stringify(scene.camera)),aspectmode:scene.aspectmode,aspect:{...scene.aspectratio},
@@ -80,7 +81,9 @@ async function snapshot() {
       season:document.getElementById('season').value,mapStyle:document.getElementById('map-style').value,
       index:Number(document.getElementById('time-index').value),indexNumber:Number(document.getElementById('time-index-number').value),
       max:Number(document.getElementById('time-index').max),
-    }};
+    },badge:{text:document.getElementById('satellite-lighting').textContent,
+      state:document.getElementById('satellite-lighting').dataset.state,
+      color:getComputedStyle(document.getElementById('satellite-lighting')).color}};
   });
 }
 function rangesEqual(actual,expected,label) {
@@ -126,12 +129,16 @@ async function mapImage(expected,name) {
       y:Math.round(graph._fullLayout.yaxis.l2p(latitude)+graph._fullLayout.yaxis._offset),
       rgb:Array.from(context.getImageData(Math.floor((longitude+180)/360*(canvas.width-1)),Math.floor((90-latitude)/180*(canvas.height-1)),1,1).data).slice(0,3),
     });
+    const swatch=document.createElement('canvas');swatch.width=swatch.height=1;
+    const swatchContext=swatch.getContext('2d');swatchContext.fillStyle=graph._fullLayout.paper_bgcolor;swatchContext.fillRect(0,0,1,1);
     return {source:graph.layout.images[0].source,width:image.naturalWidth,height:image.naturalHeight,
+      background:Array.from(swatchContext.getImageData(0,0,1,1).data).slice(0,3),
       opacity:graph.layout.images[0].opacity ?? 1,land:sample(20,22),ocean:sample(-30,0)};
   });
   assert(metadata.width>=360 && metadata.height>=180,'Map background failed to decode');
   if(expected.endsWith('.jpg'))assert(metadata.width>=4096 && metadata.height>=2048,'Photographic map still uses the 2K asset');
   assert.notDeepEqual(metadata.land.rgb,metadata.ocean.rgb,'Map lost its land/ocean distinction');
+  if(expected.endsWith('.svg'))for(const sample of [metadata.land,metadata.ocean])assert(sample.rgb.reduce((sum,channel)=>sum+channel,0)/3>100,'Simple map remains too dark');
   const {PNG}=dependency('pngjs','PNG_MODULES');
   const png=PNG.sync.read(await page.locator('#plot-map').screenshot({path:path.join(output,`${name}-map.png`)}));
   for(const sample of [metadata.land,metadata.ocean]) {
@@ -141,13 +148,25 @@ async function mapImage(expected,name) {
       for(let channel=0;channel<3;channel++)channels[channel].push(png.data[offset+channel]);
     }
     sample.rendered=channels.map(channel=>channel.sort((a,b)=>a-b)[4]);
-    const blended=sample.rgb.map((channel,index)=>Math.round(metadata.opacity*channel+(1-metadata.opacity)*[2,6,23][index]));
+    const blended=sample.rgb.map((channel,index)=>Math.round(metadata.opacity*channel+(1-metadata.opacity)*metadata.background[index]));
     const difference=blended.map((channel,index)=>Math.abs(channel-sample.rendered[index]));
     assert(Math.max(...difference)<55 && difference.reduce((sum,value)=>sum+value,0)<105,`Map image absent in rendered pixels: ${JSON.stringify(sample)}`);
   }
   await fs.writeFile(path.join(output,`${name}-map.json`),JSON.stringify(metadata,null,2));
 }
 async function group(name,work) { step=name;await work();checks.push(name);console.log(`[earth-style-reset] ${name}`); }
+async function releaseAssets() {
+  const entry=await page.locator('script[type="module"][src]').getAttribute('src');
+  const version=new URL(entry,base).searchParams.get('v');
+  assert(version,'Application entry point needs a release version');
+  for(const suffix of ['/src/app.js','/src/assets.js','/src/orbit.js','/src/earth.js','/src/solar.js','/src/scene-content.js','/src/chart-content.js',
+    '/styles.css','/assets/earth-day.jpg','/assets/earth-simple.svg','/assets/earth-texture.json','/assets/earth-map.json']) {
+    const fetched=requests.map(url=>new URL(url)).filter(url=>url.pathname.endsWith(suffix));
+    assert(fetched.length,`Missing request for ${suffix}`);
+    for(const url of fetched)assert.equal(url.searchParams.get('v'),version,`${suffix} used a stale or unversioned URL`);
+  }
+  await fs.writeFile(path.join(output,'release-assets.json'),JSON.stringify({version,requests},null,2));
+}
 
 async function run() {
   await fs.mkdir(output,{recursive:true});
@@ -158,8 +177,9 @@ async function run() {
   page.on('pageerror',error=>errors.push(error.message));
   page.on('requestfailed',request=>failures.push({url:request.url(),error:request.failure()?.errorText}));
   page.on('response',response=>{if(response.status()>=400)failures.push({url:response.url(),status:response.status()});});
-  page.on('request',request=>{const url=new URL(request.url());if(/^https?:$/.test(url.protocol)&&url.origin!==base.origin)external.push(url.href);});
+  page.on('request',request=>{const url=new URL(request.url());if(/^https?:$/.test(url.protocol)){requests.push(url.href);if(url.origin!==base.origin)external.push(url.href);}});
   await page.goto(base.href,{waitUntil:'networkidle'});await ready();
+  assert.equal(await page.locator('#season').inputValue(),'winter','Initial season must be winter solstice');
   const cameras={eci:{eye:{x:1.8,y:-1.2,z:.8},center:{x:0,y:0,z:0},up:{x:0,y:0,z:1}},ecef:{eye:{x:-1.3,y:1.7,z:.9},center:{x:0,y:0,z:0},up:{x:0,y:0,z:1}}};
   await page.evaluate(async cameras=>{for(const [view,camera]of Object.entries(cameras))await Plotly.relayout(document.getElementById(`plot-${view}`),{'scene.camera':camera});},cameras);
 
@@ -168,6 +188,7 @@ async function run() {
     const photo=await snapshot();
     for(const view of ['eci','ecef']) {
       assert.equal(photo.views[view].type,'mesh3d');
+      assert.equal(photo.views[view].background,'#303641',`${view} needs the contrasting charcoal background`);
       assert(photo.views[view].vertices>16471,`${view} photograph still uses the coarse 2-degree globe`);
       assert(photo.views[view].colors>1000,`${view} photograph lacks texture detail`);
     }
@@ -179,8 +200,13 @@ async function run() {
     for(const view of ['eci','ecef']) {
       assert(simple.views[view].colors>=2 && simple.views[view].colors<=4,`${view} simple globe does not use the land/ocean palette`);
       assert.notEqual(simple.views[view].colorHash,photo.views[view].colorHash,`${view} remained photographic`);
+      for(const color of simple.views[view].palette) {
+        const rgb=color.match(/[\d.]+/g).map(Number);
+        assert(rgb.reduce((sum,channel)=>sum+channel,0)/3>100,`${view} simple land/ocean remains too dark`);
+      }
     }
     await mapImage('/assets/earth-simple.svg','simple');
+    await releaseAssets();
     await page.locator('#plot-eci').screenshot({path:path.join(output,'simple-eci.png')});
     await time(120);
     const later=await snapshot();scenesEqual(later,simple,'simple after time',{geometry:false});
@@ -200,6 +226,22 @@ async function run() {
     assert(String(restored.map.source).includes('/assets/earth-day.jpg'));
     flags(restored,{illumination:true,shadow:true,sun:true});
     await fs.writeFile(path.join(output,'styles.json'),JSON.stringify({photo,simple,later,shaded,restored},null,2));
+  });
+
+  await group('satellite status has only sunlit and shadow labels while retaining physical phases',async()=>{
+    await page.locator('#season').selectOption('equinox');await ready();
+    await time(0);await numbers({e:0,i:0,raan:0,argp:0,M0:0});
+    const penumbraAngle=180-Math.asin(6378.137/6878)*180/Math.PI;
+    const statuses=[];
+    for(const [angle,state,label] of [[0,'sunlit','日照'],[penumbraAngle,'penumbra','日陰'],[180,'umbra','日陰']]) {
+      if(angle!==0)await numbers({M0:angle});
+      const current=await snapshot();
+      assert.equal(current.badge.state,state,`Physical illumination state at M0=${angle}`);
+      assert.equal(current.badge.text,`衛星：${label}`,'Status label must use only sunlight/shadow');
+      statuses.push(current.badge);
+    }
+    assert.equal(statuses[1].color,statuses[2].color,'Both shadow phases should share one status color');
+    await fs.writeFile(path.join(output,'binary-status.json'),JSON.stringify(statuses,null,2));
   });
 
   await group('reset restores only the six orbital elements and preserves the selected views',async()=>{

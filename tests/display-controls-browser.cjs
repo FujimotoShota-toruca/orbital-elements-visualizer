@@ -118,7 +118,10 @@ async function mapImage(expected,name) {
       y:Math.round(graph._fullLayout.yaxis.l2p(latitude)+graph._fullLayout.yaxis._offset),
       rgb:Array.from(context.getImageData(Math.floor((longitude+180)/360*(canvas.width-1)),Math.floor((90-latitude)/180*(canvas.height-1)),1,1).data).slice(0,3),
     });
+    const swatch=document.createElement('canvas');swatch.width=swatch.height=1;
+    const swatchContext=swatch.getContext('2d');swatchContext.fillStyle=graph._fullLayout.paper_bgcolor;swatchContext.fillRect(0,0,1,1);
     return {source:graph.layout.images[0].source,width:image.naturalWidth,height:image.naturalHeight,
+      background:Array.from(swatchContext.getImageData(0,0,1,1).data).slice(0,3),
       opacity:graph.layout.images[0].opacity ?? 1,land:sample(20,22),ocean:sample(-30,0)};
   });
   assert(metadata.width>=360 && metadata.height>=180,'Map background failed to decode');
@@ -132,7 +135,7 @@ async function mapImage(expected,name) {
       for(let channel=0;channel<3;channel++)values[channel].push(png.data[offset+channel]);
     }
     sample.rendered=values.map(channel=>channel.sort((a,b)=>a-b)[4]);
-    const expected=sample.rgb.map((channel,index)=>Math.round(metadata.opacity*channel+(1-metadata.opacity)*[2,6,23][index]));
+    const expected=sample.rgb.map((channel,index)=>Math.round(metadata.opacity*channel+(1-metadata.opacity)*metadata.background[index]));
     const difference=expected.map((channel,index)=>Math.abs(channel-sample.rendered[index]));
     assert(Math.max(...difference)<55 && difference.reduce((sum,value)=>sum+value,0)<105,`Map pixels absent: ${JSON.stringify(sample)}`);
   }

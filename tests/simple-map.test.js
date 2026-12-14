@@ -26,8 +26,8 @@ test('simple basemap is deterministic and self-contained',async()=>{
   const topology=JSON.parse(await readFile(new URL('../assets/world_110m.json',import.meta.url),'utf8'));
   assert.equal(svg,generateSimpleMap(topology));
   assert.match(svg,/viewBox="0 0 360 180"/);
-  assert.match(svg,/fill="#233f59"/);
-  assert.match(svg,/fill="#8a8165"/);
+  assert.match(svg,/fill="#4f95bf"/);
+  assert.match(svg,/fill="#c8be91"/);
   assert(!/<script|<image|<foreignObject|(?:href|src)=|https?:\/\/(?!www\.w3\.org\/2000\/svg)/i.test(svg));
   assert(!/NaN|Infinity/.test(svg));
 });

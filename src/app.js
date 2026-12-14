@@ -2,7 +2,7 @@ import { propagateOrbit, R_EARTH, MU_EARTH } from './orbit.js';
 import { loadEarthMap } from './earth.js';
 import { SEASONS, sunDirectionEci, sunDirectionEcef } from './solar.js';
 import { buildOrbitPaths, ORBIT_STYLES } from './scene-content.js';
-import { coordinateTraces, mapTraces, mapLayout, timeUpdate3d, timeUpdateMap, LIGHT_LABELS } from './chart-content.js';
+import { coordinateTraces, mapTraces, mapLayout, timeUpdate3d, timeUpdateMap } from './chart-content.js';
 
 const definitions = [
   {key:'a',name:'軌道長半径',symbol:'a',unit:'km',min:6578,max:50000,step:10,value:6878},
@@ -20,9 +20,9 @@ const $ = (id) => document.getElementById(id);
 const initialized = new Set();
 const cameras = new Map();
 const cameraListeners = new Set();
-const panelColor = '#020617';
+const panelColor = '#303641';
 let orbit, paths, debounce;
-let season = 'equinox';
+let season = $('season').value;
 let index = 0, initial = true, busy = false, pending = null, failed = false, earthReady = false;
 
 function normalizeInput(field,value) {
@@ -117,8 +117,8 @@ function updateReadout() {
   $('time-index').value = index;
   if (document.activeElement !== $('time-index-number')) $('time-index-number').value = index;
   const state=paths.states[index];
-  $('satellite-lighting').textContent=`衛星：${LIGHT_LABELS[state]}`;
-  $('satellite-lighting').style.color=ORBIT_STYLES[state].color;
+  $('satellite-lighting').textContent=`衛星：${state==='sunlit'?'日照':'日陰'}`;
+  $('satellite-lighting').style.color=state==='sunlit'?ORBIT_STYLES.sunlit.color:'#c4b5fd';
   $('satellite-lighting').dataset.state=state;
 }
 function sunFor(view,time=orbit.times[index],selectedSeason=season) {
@@ -177,7 +177,7 @@ function squareSceneDomain(container) {
   return {x:[(1-xSpan)/2,(1+xSpan)/2],y:[(1-ySpan)/2,(1+ySpan)/2]};
 }
 function threeDimensionalLayout(view) {
-  const axis = (title) => ({title:{text:title,font:{size:10}},gridcolor:'#26344a',zerolinecolor:'#3c5169',showbackground:false,tickfont:{size:9},nticks:4,autorange:false});
+  const axis = (title) => ({title:{text:title,font:{size:10}},gridcolor:'#536173',zerolinecolor:'#718097',showbackground:false,tickfont:{size:9},nticks:4,autorange:false});
   captureCamera(view);
   const camera = structuredClone(cameras.get(view) || {eye:{x:1.5,y:1.5,z:1},center:{x:0,y:0,z:0},up:{x:0,y:0,z:1}});
   return {...baseLayout,scene:{aspectmode:'manual',aspectratio:{x:1,y:1,z:1},domain:squareSceneDomain($(`plot-${view}`)),bgcolor:panelColor,xaxis:axis('x [km]'),yaxis:axis('y [km]'),zaxis:axis('z [km]'),camera,uirevision:`${view}-camera`}};

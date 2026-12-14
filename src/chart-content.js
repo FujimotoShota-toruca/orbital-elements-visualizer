@@ -1,12 +1,13 @@
 import { makeEarthTraces, earthRotationUpdates } from './earth.js';
 import { OMEGA_EARTH } from './orbit.js';
 import { ORBIT_STYLES, illuminationTraces } from './scene-content.js';
+import { bundledAsset } from './assets.js';
 
 export const LIGHT_LABELS = {sunlit:'日照',penumbra:'半影',umbra:'本影'};
 const phases = ['sunlit','penumbra','umbra'];
 const gold = '#fde047';
-const earthImage = new URL('../assets/earth-day.jpg',import.meta.url).href;
-const simpleEarthImage = new URL('../assets/earth-simple.svg',import.meta.url).href;
+const earthImage = bundledAsset('earth-day.jpg').href;
+const simpleEarthImage = bundledAsset('earth-simple.svg').href;
 
 function displayOptions(options) {
   return {illumination:options.illumination !== false,shadow:options.shadow !== false,

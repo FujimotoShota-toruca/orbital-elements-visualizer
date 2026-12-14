@@ -76,10 +76,10 @@ export function generateSimpleMap(topology) {
 <title>簡易世界地図</title>
 <desc>Bundled Natural Earth 110 m topology, equirectangular projection. Longitude -180 to 180; latitude 90 to -90.</desc>
 <defs><clipPath id="world-clip"><rect width="360" height="180"/></clipPath></defs>
-<rect width="360" height="180" fill="#233f59"/>
+<rect width="360" height="180" fill="#4f95bf"/>
 <g clip-path="url(#world-clip)">
-${areaPaths(polygons(topology,topology.objects.land),'land','#8a8165')}
-${areaPaths([...polygons(topology,topology.objects.lakes),...inlandSeas],'lake','#233f59')}
+${areaPaths(polygons(topology,topology.objects.land),'land','#c8be91')}
+${areaPaths([...polygons(topology,topology.objects.lakes),...inlandSeas],'lake','#4f95bf')}
 <path class="borders" d="${borders}" fill="none" stroke="#526174" stroke-width="0.22" stroke-linejoin="round" stroke-linecap="round"/>
 </g>
 </svg>\n`;

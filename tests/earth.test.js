@@ -68,8 +68,8 @@ test('simple land/sea style shares the photographic geometry and geographic orie
   }
   assert.deepEqual(simpleGrid,photoGrid,'The graticule keeps its stable trace slot');
   assert.equal(new Set(simple.vertexcolor).size,2,'The simple basemap uses just land and sea colors');
-  assert.equal(simple.vertexcolor[vertex(-140,0)],'rgb(35,63,89)','Pacific is simple blue ocean');
-  assert.equal(simple.vertexcolor[vertex(20,24)],'rgb(138,129,101)','Sahara is simple warm land');
+  assert.equal(simple.vertexcolor[vertex(-140,0)],'rgb(79,149,191)','Pacific is simple blue ocean');
+  assert.equal(simple.vertexcolor[vertex(20,24)],'rgb(200,190,145)','Sahara is simple warm land');
   for (let row = 0; row < texture.height; row++) {
     assert.equal(simple.vertexcolor[row*texture.width],simple.vertexcolor[(row+1)*texture.width-1],'Simple longitude seam closes');
   }

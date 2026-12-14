@@ -105,7 +105,10 @@ async function verifyMapPhotograph() {
       y:Math.round(graph._fullLayout.yaxis.l2p(latitude)+graph._fullLayout.yaxis._offset),
       source:Array.from(context.getImageData(Math.floor((longitude+180)/360*(canvas.width-1)),Math.floor((90-latitude)/180*(canvas.height-1)),1,1).data).slice(0,3)});
     const box=element.getBoundingClientRect();
+    const swatch=document.createElement('canvas');swatch.width=swatch.height=1;
+    const swatchContext=swatch.getContext('2d');swatchContext.fillStyle=graph._fullLayout.paper_bgcolor;swatchContext.fillRect(0,0,1,1);
     return {href,width:box.width,height:box.height,naturalWidth:image.naturalWidth,naturalHeight:image.naturalHeight,
+      background:Array.from(swatchContext.getImageData(0,0,1,1).data).slice(0,3),
       opacity:graph.layout.images[0].opacity,samples:[sample('day-side Sahara',20,22),sample('day-side Amazon',-63,-7)]};
   });
   assert(photograph.href && photograph.href.length>30,'Map SVG image needs a real image source');
@@ -119,7 +122,7 @@ async function verifyMapPhotograph() {
       for(let channel=0;channel<3;channel++)channels[channel].push(png.data[offset+channel]);
     }
     sample.rendered=channels.map(values=>values.sort((a,b)=>a-b)[Math.floor(values.length/2)]);
-    sample.expected=sample.source.map((value,index)=>Math.round(photograph.opacity*value+(1-photograph.opacity)*[15,23,42][index]));
+    sample.expected=sample.source.map((value,index)=>Math.round(photograph.opacity*value+(1-photograph.opacity)*photograph.background[index]));
     const difference=sample.expected.map((value,index)=>Math.abs(value-sample.rendered[index]));
     assert(Math.max(...difference)<45 && difference.reduce((sum,value)=>sum+value,0)<90,`${sample.name} photograph pixels are absent: ${JSON.stringify(sample)}`);
   }
@@ -166,6 +169,7 @@ async function run() {
   await group('photographic Earth, bundled map and SatPass orbit styling',async()=>{
     const options=await page.locator('#season option').evaluateAll(nodes=>nodes.map(node=>node.value));
     assert.deepEqual(options,['winter','equinox','summer']);
+    assert.equal(await page.locator('#season').inputValue(),'winter','Initial season must be winter solstice');
     const current=await state();iso(current.views);
     for(const [view,value] of Object.entries(current.views)) {
       assert.equal(value.type,'mesh3d');assert(value.colors>100,`${view} needs photographic colors`);assert.equal(value.count,9);
@@ -203,7 +207,7 @@ async function run() {
   await group('satellite illumination, mobile layout and local-only resources',async()=>{
     await season('equinox');await time(0);await elements({e:0,i:0,M0:0});
     const penumbraAngle=180-Math.asin(6378.137/6878)*180/Math.PI;
-    for(const [angle,label,color] of [[0,'日照','#22c55e'],[penumbraAngle,'半影','#f59e0b'],[180,'本影','#7c3aed']]) {
+    for(const [angle,label,color] of [[0,'日照','#22c55e'],[penumbraAngle,'日陰','#f59e0b'],[180,'日陰','#7c3aed']]) {
       if(angle!==0)await elements({M0:angle});
       const current=await state();
       assert(current.badge.includes(`衛星:${label}`),`Satellite badge should show ${label}: ${current.badge}`);

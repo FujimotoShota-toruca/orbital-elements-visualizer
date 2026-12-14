@@ -4,12 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="軌道6要素を操作し、人工衛星の軌道と季節ごとの日照・日陰をECI・ECEF・地図で可視化する教育用ツール。">
-  <meta name="theme-color" content="#101b2e">
+  <meta name="theme-color" content="#171c24">
   <title>軌道6要素ビジュアライザ</title>
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=20261214-contrast">
   <script defer src="./assets/plotly.min.js"></script>
-  <script type="module" src="./src/app.js"></script>
+  <script type="importmap">
+    {"imports":{
+      "./src/assets.js":"./src/assets.js?v=20261214-contrast",
+      "./src/orbit.js":"./src/orbit.js?v=20261214-contrast",
+      "./src/earth.js":"./src/earth.js?v=20261214-contrast",
+      "./src/solar.js":"./src/solar.js?v=20261214-contrast",
+      "./src/scene-content.js":"./src/scene-content.js?v=20261214-contrast",
+      "./src/chart-content.js":"./src/chart-content.js?v=20261214-contrast"
+    }}
+  </script>
+  <script type="module" src="./src/app.js?v=20261214-contrast"></script>
 </head>
 <body>
   <a class="skip-link" href="#visualization">可視化エリアへ移動</a>
@@ -27,7 +37,7 @@
       <form id="orbit-controls" autocomplete="off">
         <div id="element-controls"></div>
         <fieldset class="control-section"><legend>伝搬・描画</legend><div id="time-controls"></div></fieldset>
-        <fieldset class="control-section"><legend>季節・日照</legend><label class="season-field" for="season">季節モード<select id="season"><option value="winter">冬至</option><option value="equinox" selected>春分・秋分</option><option value="summer">夏至</option></select></label><p class="mode-note">季節別の模式表示。開始時刻は経度0°の正午です。</p></fieldset>
+        <fieldset class="control-section"><legend>季節・日照</legend><label class="season-field" for="season">季節モード<select id="season"><option value="winter" selected>冬至</option><option value="equinox">春分・秋分</option><option value="summer">夏至</option></select></label><p class="mode-note">季節別の模式表示。開始時刻は経度0°の正午です。</p></fieldset>
       </form>
       <fieldset class="control-section display-controls"><legend>表示オプション</legend>
         <label class="display-option"><input id="show-illumination" type="checkbox" checked><span>軌道の日照・日陰の色分け<small>OFFで全期間を同じ色に</small></span></label>

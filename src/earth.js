@@ -1,10 +1,11 @@
 import { R_EARTH } from './orbit.js';
+import { bundledAsset } from './assets.js';
 
 const DEG2RAD = Math.PI / 180;
 const BORDER_RADIUS = R_EARTH * 1.0005;
-const BACKGROUND = [2, 6, 23];
-const SIMPLE_LAND = [138, 129, 101];
-const SIMPLE_OCEAN = [35, 63, 89];
+const BACKGROUND = [48, 54, 65];
+const SIMPLE_LAND = [200, 190, 145];
+const SIMPLE_OCEAN = [79, 149, 191];
 export const EARTH_PHOTO_OPACITY = .78;
 export const EARTH_NIGHT_OVERLAY_OPACITY = .58;
 let map;
@@ -86,7 +87,7 @@ function prepareMap(texture, landMask) {
 export async function loadEarthMap(fetcher = fetch) {
   if (!loading) {
     loading = Promise.all(['earth-texture.json','earth-map.json'].map(async (filename) => {
-      const response = await fetcher(new URL(`../assets/${filename}`, import.meta.url));
+      const response = await fetcher(bundledAsset(filename));
       if (!response.ok) throw new Error(`地球の地図データを読み込めません (${filename})。`);
       return response.json();
     })).then(([texture,landMask]) => { map = prepareMap(texture,landMask); })

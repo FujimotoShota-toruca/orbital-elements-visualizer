@@ -1,8 +1,8 @@
 ﻿:root {
   color-scheme: dark;
-  --bg: #020617;
-  --panel: rgba(15, 23, 42, .84);
-  --panel-solid: #0f172a;
+  --bg: #171c24;
+  --panel: rgba(31, 37, 47, .9);
+  --panel-solid: #252c37;
   --text: #e5e7eb;
   --muted: #94a3b8;
   --line: rgba(148, 163, 184, .18);
@@ -36,7 +36,7 @@ button { color: var(--text); }
 [hidden] { display: none !important; }
 .skip-link { position: absolute; left: 20px; top: -70px; z-index: 20; background: var(--panel-solid); padding: 12px; }
 .skip-link:focus { top: 8px; }
-.topbar { flex: 0 0 var(--header-height); height: var(--header-height); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 0 25px; background: rgba(2, 6, 23, .55); }
+.topbar { flex: 0 0 var(--header-height); height: var(--header-height); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 0 25px; background: rgba(20, 25, 33, .85); }
 .brand { display: flex; align-items: center; gap: 11px; color: var(--text); font-weight: 700; letter-spacing: .12em; font-size: 12px; line-height: 1.35; }
 .brand:hover { text-decoration: none; }
 .brand-icon { width: 33px; height: 33px; fill: #386886; stroke: var(--accent); stroke-width: 1.4; overflow: visible; }
@@ -49,7 +49,7 @@ button { color: var(--text); }
 .source-link { font-size: 11px; color: var(--muted); }
 .workspace { flex: 1 1 auto; min-height: 0; width: 100%; display: grid; grid-template-columns: 300px minmax(0, 1fr); max-width: 2000px; margin: 0 auto; }
 .sidebar, .main-content { min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #34435a transparent; }
-.sidebar { padding: 17px 20px; border-right: 1px solid var(--line); background: rgba(8, 16, 32, .45); }
+.sidebar { padding: 17px 20px; border-right: 1px solid var(--line); background: rgba(24, 30, 40, .8); }
 .sidebar-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
 .eyebrow { font-size: 9px; letter-spacing: .18em; color: var(--accent); font-weight: 600; margin: 0 0 4px; }
 .sidebar h1 { font-size: 19px; margin: 0; letter-spacing: .03em; }
