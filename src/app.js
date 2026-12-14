@@ -14,8 +14,8 @@ const definitions = [
   {key:'hours',name:'描画時間',symbol:'',unit:'h',min:.2,max:48,step:.2,value:6},
   {key:'dt',name:'時間刻み',symbol:'Δt',unit:'s',min:5,max:600,step:5,value:60},
 ];
-const defaults = Object.fromEntries(definitions.map(({key,value}) => [key,value]));
-const values = {...defaults};
+const values = Object.fromEntries(definitions.map(({key,value}) => [key,value]));
+const orbitElementKeys = new Set(['a','e','i','raan','argp','M0']);
 const $ = (id) => document.getElementById(id);
 const initialized = new Set();
 const cameras = new Map();
@@ -271,13 +271,13 @@ $('season').addEventListener('change',()=>{
 });
 $('reset').addEventListener('click',() => {
   clearTimeout(debounce); debounce = undefined;
-  Object.assign(values,defaults);
-  season='equinox';$('season').value=season;
-  for(const control of ['show-illumination','show-shadow','show-sun'])$(control).checked=true;
-  $('map-style').value='photo';
-  for (const field of definitions) { $(field.key).value = field.value; syncSlider(field,field.value); }
-  for (const view of ['eci','ecef','map']) $(`show-${view}`).checked = true;
-  initial = true; calculate(); $('time-index-number').value = index;
+  for (const field of definitions) {
+    if (!orbitElementKeys.has(field.key)) continue;
+    values[field.key]=field.value;
+    $(field.key).value=field.value;
+    syncSlider(field,field.value);
+  }
+  calculate();
 });
 
 let resizeFrame;

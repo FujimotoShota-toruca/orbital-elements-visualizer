@@ -3,6 +3,8 @@ import { R_EARTH } from './orbit.js';
 const DEG2RAD = Math.PI / 180;
 const BORDER_RADIUS = R_EARTH * 1.0005;
 const BACKGROUND = [2, 6, 23];
+const SIMPLE_LAND = [138, 129, 101];
+const SIMPLE_OCEAN = [35, 63, 89];
 export const EARTH_PHOTO_OPACITY = .78;
 export const EARTH_NIGHT_OVERLAY_OPACITY = .58;
 let map;
@@ -18,22 +20,31 @@ export function geographicToCartesian(longitude, latitude, rotationRadians = 0, 
 }
 
 /** Match the photographic basemap opacity and preserve geography on the night side. */
-export function illuminatedRgb(rgb, cosine = null) {
+export function illuminatedRgb(rgb, cosine = null, opacity = EARTH_PHOTO_OPACITY) {
   if (cosine !== null && !Number.isFinite(cosine)) throw new RangeError('Solar cosine must be finite.');
   const intensity = cosine === null || cosine >= 0 ? 1 : 1-EARTH_NIGHT_OVERLAY_OPACITY;
-  return rgb.map((channel, index) => Math.round((BACKGROUND[index]*(1-EARTH_PHOTO_OPACITY)+channel*EARTH_PHOTO_OPACITY)*intensity));
+  return rgb.map((channel, index) => Math.round((BACKGROUND[index]*(1-opacity)+channel*opacity)*intensity));
 }
 
-function prepareMap(texture) {
+function prepareMap(texture, landMask) {
   const { width, height, resolution, rgb } = texture;
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 3 || height < 3 || rgb.length !== width*height) {
     throw new Error('地球写真のメッシュデータが不正です。');
   }
+  const maskHeight = Math.round(180/landMask.resolution)+1;
+  const maskWidth = Math.round(360/landMask.resolution)+1;
+  if (landMask.land.length !== maskHeight || landMask.land.some((row) => row.length !== maskWidth || /[^01]/.test(row))) {
+    throw new Error('The bundled Earth land/sea mask is invalid.');
+  }
   const surface = { x: [], y: [], z: [], i: [], j: [], k: [], rgb };
+  const simpleRgb = [];
   for (let row = 0; row < height; row++) {
     for (let column = 0; column < width; column++) {
       const point = geographicToCartesian(-180+column*resolution, -90+row*resolution);
       surface.x.push(point[0]); surface.y.push(point[1]); surface.z.push(point[2]);
+      const maskRow = Math.round(row*resolution/landMask.resolution);
+      const maskColumn = Math.round(column*resolution/landMask.resolution);
+      simpleRgb.push(landMask.land[maskRow][maskColumn] === '1' ? SIMPLE_LAND : SIMPLE_OCEAN);
     }
   }
   for (let row = 0; row < height-1; row++) {
@@ -63,17 +74,22 @@ function prepareMap(texture) {
   for (let longitude = -180; longitude < 180; longitude += 15) {
     append(Array.from({length:91}, (_, index) => [longitude,-90+index*2]));
   }
-  return { surface, borders };
+  // Reuse the RGB strings during time changes; only their day/night selection changes.
+  const palette = (colors, opacity) => ({
+    day:colors.map((color) => `rgb(${illuminatedRgb(color,null,opacity).join(',')})`),
+    night:colors.map((color) => `rgb(${illuminatedRgb(color,-1,opacity).join(',')})`),
+  });
+  return { surface, borders, palettes:{photo:palette(rgb,EARTH_PHOTO_OPACITY),simple:palette(simpleRgb,1)} };
 }
 
 /** Load only same-origin, bundled geographic data. No image/canvas runtime is needed. */
 export async function loadEarthMap(fetcher = fetch) {
   if (!loading) {
-    loading = Promise.all(['earth-texture.json'].map(async (filename) => {
+    loading = Promise.all(['earth-texture.json','earth-map.json'].map(async (filename) => {
       const response = await fetcher(new URL(`../assets/${filename}`, import.meta.url));
       if (!response.ok) throw new Error(`地球の地図データを読み込めません (${filename})。`);
       return response.json();
-    })).then(([texture]) => { map = prepareMap(texture); })
+    })).then(([texture,landMask]) => { map = prepareMap(texture,landMask); })
       .catch((error) => { loading = undefined; throw error; });
   }
   await loading;
@@ -83,6 +99,7 @@ function requireMap() {
   if (!map) throw new Error('Call loadEarthMap() before creating the globe.');
 }
 function rotatedCoordinates(x, y, rotationRadians) {
+  if (rotationRadians === 0) return { x, y };
   const cosine = Math.cos(rotationRadians), sine = Math.sin(rotationRadians);
   const rotated = { x: [], y: [] };
   for (let index = 0; index < x.length; index++) {
@@ -91,7 +108,10 @@ function rotatedCoordinates(x, y, rotationRadians) {
   }
   return rotated;
 }
-function colorsFor(surface, sunDirectionScene) {
+function colorsFor(surface, sunDirectionScene, mapStyle) {
+  const palette = map.palettes[mapStyle];
+  if (!palette) throw new RangeError(`Unknown Earth map style: ${mapStyle}`);
+  if (sunDirectionScene === null) return palette.day;
   let sun = null;
   if (sunDirectionScene !== null) {
     if (sunDirectionScene.length !== 3 || !Array.from(sunDirectionScene).every(Number.isFinite)) {
@@ -101,15 +121,14 @@ function colorsFor(surface, sunDirectionScene) {
     if (!Number.isFinite(norm) || norm === 0) throw new Error('太陽方向は有限の非零ベクトルで指定してください。');
     sun = sunDirectionScene.map((component) => component/norm);
   }
-  return map.surface.rgb.map((rgb, index) => {
-    const cosine = sun === null ? null : (surface.x[index]*sun[0]+surface.y[index]*sun[1]+map.surface.z[index]*sun[2])/R_EARTH;
-    const color = illuminatedRgb(rgb, cosine);
-    return `rgb(${color.join(',')})`;
+  return palette.day.map((color, index) => {
+    const cosine = (surface.x[index]*sun[0]+surface.y[index]*sun[1]+map.surface.z[index]*sun[2])/R_EARTH;
+    return cosine >= 0 ? color : palette.night[index];
   });
 }
 
-/** Two stable slots: photographic Earth, then a faint 15-degree graticule. */
-export function makeEarthTraces(rotationRadians = 0, sunDirectionScene = null) {
+/** Two stable slots for either basemap: Earth surface, then a faint 15-degree graticule. */
+export function makeEarthTraces(rotationRadians = 0, sunDirectionScene = null, mapStyle = 'photo') {
   requireMap();
   const surface = rotatedCoordinates(map.surface.x, map.surface.y, rotationRadians);
   const borders = rotatedCoordinates(map.borders.x, map.borders.y, rotationRadians);
@@ -117,7 +136,7 @@ export function makeEarthTraces(rotationRadians = 0, sunDirectionScene = null) {
     {
       type:'mesh3d', uid:'earth-surface', ...surface, z:map.surface.z,
       i:map.surface.i, j:map.surface.j, k:map.surface.k,
-      vertexcolor:colorsFor(surface,sunDirectionScene),
+      vertexcolor:colorsFor(surface,sunDirectionScene,mapStyle),
       opacity:1, showscale:false, showlegend:false, hoverinfo:'skip', flatshading:false,
       lighting:{ambient:1,diffuse:0,specular:0,fresnel:0,roughness:1},
     },
@@ -130,12 +149,12 @@ export function makeEarthTraces(rotationRadians = 0, sunDirectionScene = null) {
 }
 
 /** Restyle payloads for geographic geometry and physical day/night vertex colors. */
-export function earthRotationUpdates(rotationRadians, sunDirectionScene = null) {
+export function earthRotationUpdates(rotationRadians, sunDirectionScene = null, mapStyle = 'photo') {
   requireMap();
   const surface = rotatedCoordinates(map.surface.x,map.surface.y,rotationRadians);
   const borders = rotatedCoordinates(map.borders.x,map.borders.y,rotationRadians);
   return [
-    {x:[surface.x],y:[surface.y],vertexcolor:[colorsFor(surface,sunDirectionScene)]},
+    {x:[surface.x],y:[surface.y],vertexcolor:[colorsFor(surface,sunDirectionScene,mapStyle)]},
     {x:[borders.x],y:[borders.y]},
   ];
 }

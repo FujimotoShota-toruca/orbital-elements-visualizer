@@ -28,6 +28,9 @@ test('geographic axes and eastward ECI rotation retain physical distances', () =
 });
 
 test('photographic mesh retains world orientation, a closed seam and outward faces', () => {
+  assert.equal(texture.resolution,1.5,'Photo detail uses the selected interactive geographic resolution');
+  assert.equal(texture.width,241);
+  assert.equal(texture.height,121);
   assert.equal(texture.rgb.length,texture.width*texture.height);
   assert(new Set(texture.rgb.map(String)).size > 1000,'The globe uses photographic RGB detail');
   const pacific = texture.rgb[vertex(-140,0)];
@@ -42,7 +45,8 @@ test('photographic mesh retains world orientation, a closed seam and outward fac
   assert.equal(earth.opacity,1);
   assert.equal(grid.type,'scatter3d');
   assert.equal(grid.opacity,.12);
-  assert(earth.x.length+grid.x.length < 30000,'Keep geometry compact for interactive updates');
+  assert.equal(earth.x.length,29161,'Retain more geographic detail than the original 16,471 vertices');
+  assert(earth.x.length+grid.x.length < 35000,'Keep geometry within the interactive globe budget');
   assert.equal(earth.i.length,(texture.width-1)*(texture.height-1)*2);
   const equator = vertex(0,0);
   close(earth.x[equator],R_EARTH); close(earth.y[equator],0); close(earth.z[equator],0);
@@ -56,11 +60,31 @@ test('photographic mesh retains world orientation, a closed seam and outward fac
   assert(!('camera' in earth) && !('camera' in grid));
 });
 
+test('simple land/sea style shares the photographic geometry and geographic orientation', () => {
+  const [photo,photoGrid] = makeEarthTraces(0,null,'photo');
+  const [simple,simpleGrid] = makeEarthTraces(0,null,'simple');
+  for (const attribute of ['x','y','z','i','j','k']) {
+    assert.deepEqual(simple[attribute],photo[attribute],`${attribute} must not change when choosing a basemap`);
+  }
+  assert.deepEqual(simpleGrid,photoGrid,'The graticule keeps its stable trace slot');
+  assert.equal(new Set(simple.vertexcolor).size,2,'The simple basemap uses just land and sea colors');
+  assert.equal(simple.vertexcolor[vertex(-140,0)],'rgb(35,63,89)','Pacific is simple blue ocean');
+  assert.equal(simple.vertexcolor[vertex(20,24)],'rgb(138,129,101)','Sahara is simple warm land');
+  for (let row = 0; row < texture.height; row++) {
+    assert.equal(simple.vertexcolor[row*texture.width],simple.vertexcolor[(row+1)*texture.width-1],'Simple longitude seam closes');
+  }
+  const update = earthRotationUpdates(Math.PI/2,null,'simple')[0];
+  const rotated = makeEarthTraces(Math.PI/2,null,'simple')[0];
+  assert.deepEqual(update.vertexcolor[0],rotated.vertexcolor,'Time updates retain the selected basemap');
+  close(update.x[0][vertex(0,0)],0);
+  close(update.y[0][vertex(0,0)],R_EARTH);
+});
+
 test('ECI and ECEF illuminate the same geographic vertices in every seasonal direction', () => {
-  for (const declination of [-23.44,0,23.44]) {
+  for (const style of ['photo','simple']) for (const declination of [-23.44,0,23.44]) {
     const time = 5400;
-    const inertial = makeEarthTraces(OMEGA_EARTH*time,sunDirectionEci(declination))[0];
-    const fixed = makeEarthTraces(0,sunDirectionEcef(declination,time))[0];
+    const inertial = makeEarthTraces(OMEGA_EARTH*time,sunDirectionEci(declination),style)[0];
+    const fixed = makeEarthTraces(0,sunDirectionEcef(declination,time),style)[0];
     assert.deepEqual(inertial.vertexcolor,fixed.vertexcolor,'Lighting must agree for corresponding Earth-fixed locations');
   }
   const equator = vertex(0,0);
@@ -70,6 +94,8 @@ test('ECI and ECEF illuminate the same geographic vertices in every seasonal dir
   close(fixed[0].x[0][equator],R_EARTH); close(fixed[0].y[0][equator],0);
   assert.equal(updates[0].vertexcolor[0].length,texture.rgb.length);
   assert(!('z' in updates[0]),'Earth rotation must not rebuild the invariant z coordinates');
+  const simpleShadow = makeEarthTraces(0,[1,0,0],'simple')[0];
+  assert.equal(new Set(simpleShadow.vertexcolor).size,4,'The same night shadow applies to simple land and sea');
 });
 
 test('night remains readable and seasonal illumination switches the polar day', () => {

@@ -15,7 +15,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=root / "assets" / "earth-day.jpg")
     parser.add_argument("--output", type=Path, default=root / "assets" / "earth-texture.json")
-    parser.add_argument("--resolution", type=float, default=2)
+    # A 1.5-degree grid improves coastal detail over the original two-degree
+    # samples while keeping two interactive Plotly globes responsive (29,161 vertices).
+    parser.add_argument("--resolution", type=float, default=1.5)
     args = parser.parse_args()
     resolution = args.resolution
     if resolution <= 0 or 180 / resolution != round(180 / resolution):

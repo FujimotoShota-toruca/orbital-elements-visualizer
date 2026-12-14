@@ -22,7 +22,7 @@
   </header>
   <div class="workspace">
     <aside class="sidebar" aria-label="軌道の設定">
-      <div class="sidebar-heading"><div><p class="eyebrow">ORBIT SETTINGS</p><h1>軌道6要素</h1></div><button id="reset" type="button" class="quiet-button">初期値に戻す</button></div>
+      <div class="sidebar-heading"><div><p class="eyebrow">ORBIT SETTINGS</p><h1>軌道6要素</h1></div><button id="reset" type="button" class="quiet-button" title="軌道6要素だけを初期値に戻します">軌道要素を戻す</button></div>
       <p class="sidebar-intro">数値を直接入力して指定できます。</p>
       <form id="orbit-controls" autocomplete="off">
         <div id="element-controls"></div>
@@ -33,7 +33,7 @@
         <label class="display-option"><input id="show-illumination" type="checkbox" checked><span>軌道の日照・日陰の色分け<small>OFFで全期間を同じ色に</small></span></label>
         <label class="display-option"><input id="show-shadow" type="checkbox" checked><span>地表の夜側・昼夜境界</span></label>
         <label class="display-option"><input id="show-sun" type="checkbox" checked><span>太陽マーカー</span></label>
-        <label class="season-field map-style-field" for="map-style">mapの種類<select id="map-style"><option value="photo" selected>写真</option><option value="simple">簡易（海・陸）</option></select></label>
+        <label class="season-field map-style-field" for="map-style">地球・地図の種類<select id="map-style"><option value="photo" selected>写真</option><option value="simple">簡易（海・陸）</option></select></label>
       </fieldset>
       <fieldset class="control-section view-controls"><legend>表示する視点</legend>
         <label class="view-option"><input id="show-eci" type="checkbox" checked><span><strong>ECI</strong><small>地球中心慣性系</small></span></label>

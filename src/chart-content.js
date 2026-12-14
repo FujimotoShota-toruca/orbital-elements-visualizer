@@ -53,7 +53,7 @@ export function coordinateTraces(orbit,paths,view,index,sun,options={}) {
   const coordinates=orbit[view],r=coordinates[index];
   const theta=view==='eci'?OMEGA_EARTH*orbit.times[index]:0;
   const illumination=illuminationTraces(sun);
-  return [...makeEarthTraces(theta,display.shadow?sun:null),
+  return [...makeEarthTraces(theta,display.shadow?sun:null,display.mapStyle),
     uniformOrbitTrace({x:coordinates.map(r=>r[0]),y:coordinates.map(r=>r[1]),z:coordinates.map(r=>r[2])},true,display.illumination,`${view}-orbit-bounds`),
     {type:'scatter3d',x:[r[0]],y:[r[1]],z:[r[2]],uid:`${view}-satellite`,mode:'markers',
       name:'衛星',marker:marker(paths.states[index],5,display.illumination),hovertemplate:'x: %{x:.1f} km<br>y: %{y:.1f} km<br>z: %{z:.1f} km<extra>選択時刻の衛星</extra>'},
@@ -87,7 +87,7 @@ export function mapLayout(base,options={}) {
 export function timeUpdate3d(container,orbit,paths,view,index,sun,options={}) {
   const display=displayOptions(options);
   const theta=view==='eci'?OMEGA_EARTH*orbit.times[index]:0;
-  const updates=earthRotationUpdates(theta,display.shadow?sun:null);
+  const updates=earthRotationUpdates(theta,display.shadow?sun:null,display.mapStyle);
   const r=orbit[view][index],light=illuminationTraces(sun);
   return {indices:[0,1,3,7,8],data:{
     x:[updates[0].x[0],updates[1].x[0],[r[0]],light.terminator3d.x,light.sun3d.x],
